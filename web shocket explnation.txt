@@ -1,0 +1,729 @@
+=================================================================
+SPRING WEBSOCKET CHEAT SHEET
+=================================================================
+
+1. WHAT IS WEBSOCKET?
+-----------------------------------------------------------------
+WebSocket provides full-duplex communication between client and
+server over a single persistent connection.
+
+REST:
+Client --> Request --> Server
+Client <-- Response <-- Server
+
+WebSocket:
+Client <=================> Server
+(continuous two-way communication)
+
+Used For:
+- Chat Applications
+- Notifications
+- Live Tracking
+- Stock Market Updates
+- Online Gaming
+- Collaboration Tools
+
+
+=================================================================
+2. WEBSOCKET FLOW
+-----------------------------------------------------------------
+
+User Login
+    │
+    ▼
+JWT Generated
+    │
+    ▼
+Open Chat/Application
+    │
+    ▼
+WebSocket Handshake
+    │
+    ▼
+Connection Established
+    │
+    ▼
+WebSocket Session Created
+    │
+    ▼
+Subscribe To Topics
+    │
+    ▼
+Send/Receive Messages
+    │
+    ▼
+Disconnect
+    │
+    ▼
+Session Destroyed
+
+
+=================================================================
+3. HANDSHAKE
+-----------------------------------------------------------------
+
+Client Sends:
+
+GET /ws HTTP/1.1
+Upgrade: websocket
+Connection: Upgrade
+
+Server Responds:
+
+HTTP/1.1 101 Switching Protocols
+Upgrade: websocket
+Connection: Upgrade
+
+Meaning:
+
+HTTP Connection
+      ↓
+WebSocket Connection
+
+Handshake happens ONLY when a new connection is created.
+
+NOT for every message.
+
+
+=================================================================
+4. SESSION
+-----------------------------------------------------------------
+
+1 WebSocket Connection = 1 WebSocket Session
+
+Examples:
+
+Phone:
+john -> Session-101
+
+Laptop:
+john -> Session-202
+
+Browser Tab 1:
+john -> Session-303
+
+Browser Tab 2:
+john -> Session-404
+
+Same User Can Have Multiple Sessions.
+
+
+=================================================================
+5. WHY MULTIPLE SESSIONS?
+-----------------------------------------------------------------
+
+Scenario:
+
+John logged in on:
+
+- Mobile
+- Laptop
+- Browser
+
+All need to receive messages.
+
+Spring stores:
+
+john
+ ├─ Session-101
+ ├─ Session-202
+ └─ Session-303
+
+If Alex sends a message:
+
+Spring delivers to ALL John's active sessions.
+
+
+=================================================================
+6. JWT FLOW
+-----------------------------------------------------------------
+
+JWT:
+
+{
+   "sub":"john",
+   "role":"USER"
+}
+
+Handshake
+    │
+    ▼
+JWT Validation
+    │
+    ▼
+Create Principal
+    │
+    ▼
+Store In Session
+
+Result:
+
+Principal = john
+
+Later:
+
+principal.getName()
+
+returns:
+
+john
+
+
+=================================================================
+7. WHAT IS PRINCIPAL?
+-----------------------------------------------------------------
+
+Represents authenticated user.
+
+Example:
+
+Principal principal
+
+principal.getName()
+
+Output:
+
+john
+
+Think:
+
+Principal
+    ↓
+Current Logged-in User
+
+
+=================================================================
+8. @MessageMapping
+-----------------------------------------------------------------
+
+Equivalent of:
+
+@PostMapping
+@GetMapping
+
+for WebSocket.
+
+Example:
+
+@MessageMapping("/chat.send")
+
+Client Sends:
+
+/app/chat.send
+
+Spring Calls:
+
+sendMessage()
+
+You can use any meaningful name:
+
+@MessageMapping("/room.join")
+@MessageMapping("/message.private")
+@MessageMapping("/visitor.approve")
+@MessageMapping("/notice.publish")
+
+Only requirement:
+
+Client destination must match exactly.
+
+
+=================================================================
+9. SimpMessagingTemplate
+-----------------------------------------------------------------
+
+Used to send messages FROM server TO clients.
+
+Inject:
+
+private final SimpMessagingTemplate messagingTemplate;
+
+Think:
+
+@MessageMapping
+    ↓
+Receive Message
+
+SimpMessagingTemplate
+    ↓
+Send Message
+
+
+=================================================================
+10. convertAndSend()
+-----------------------------------------------------------------
+
+Broadcast Message
+
+Example:
+
+messagingTemplate.convertAndSend(
+    "/topic/room.10",
+    message
+);
+
+Flow:
+
+Server
+   │
+   ▼
+/topic/room.10
+   │
+ ┌─┼─┐
+ ▼ ▼ ▼
+A B C
+
+Everyone receives.
+
+
+=================================================================
+11. convertAndSendToUser()
+-----------------------------------------------------------------
+
+Private Message
+
+Example:
+
+messagingTemplate.convertAndSendToUser(
+    "alex",
+    "/queue/private",
+    message
+);
+
+Internally:
+
+/user/alex/queue/private
+
+Only Alex receives.
+
+
+=================================================================
+12. TOPIC
+-----------------------------------------------------------------
+
+Broadcast Destination
+
+One Sender
+     │
+     ▼
+Many Receivers
+
+Example:
+
+/topic/room.10
+
+Subscribers:
+
+John
+Alex
+Emma
+
+All receive message.
+
+Used For:
+
+- Group Chat
+- Notifications
+- Online Users
+- Typing Indicator
+
+
+=================================================================
+13. QUEUE
+-----------------------------------------------------------------
+
+Private Destination
+
+One Sender
+     │
+     ▼
+One Receiver
+
+Example:
+
+/queue/private
+
+Used With:
+
+convertAndSendToUser()
+
+Result:
+
+Only targeted user receives.
+
+
+=================================================================
+14. WHY TOPIC AND QUEUE?
+-----------------------------------------------------------------
+
+TOPIC:
+
+Server
+   │
+   ▼
+Many Users
+
+QUEUE:
+
+Server
+   │
+   ▼
+Single User
+
+Rule:
+
+/topic/*  -> One To Many
+
+/queue/*  -> One To One
+
+
+=================================================================
+15. ONLINE USERS BROADCAST
+-----------------------------------------------------------------
+
+Code:
+
+messagingTemplate.convertAndSend(
+    "/topic/online-users",
+    userService.getOnlineUsers()
+);
+
+Meaning:
+
+Send current online users list
+to ALL subscribed clients.
+
+This is called BROADCAST.
+
+
+=================================================================
+16. WHAT IS BROADCAST?
+-----------------------------------------------------------------
+
+Broadcast Means:
+
+Send One Message To Everyone
+
+Example:
+
+TV Broadcast
+
+One TV Station
+      │
+      ▼
+Millions Of Viewers
+
+WebSocket:
+
+Server
+   │
+   ▼
+/topic/online-users
+   │
+ ┌─┼─┐
+ ▼ ▼ ▼
+A B C
+
+Everyone receives.
+
+
+=================================================================
+17. SESSION ATTRIBUTES
+-----------------------------------------------------------------
+
+Code:
+
+headerAccessor.getSessionAttributes()
+              .put("username", "john");
+
+headerAccessor.getSessionAttributes()
+              .put("roomId", 10);
+
+Stored Inside Session:
+
+Session-101
+{
+   username = john
+   roomId = 10
+}
+
+Useful During:
+
+- Disconnect Events
+- Presence Tracking
+- Room Tracking
+
+
+=================================================================
+18. WHY STORE roomId IN SESSION?
+-----------------------------------------------------------------
+
+When user disconnects:
+
+SessionDisconnectEvent
+
+You can know:
+
+john left room 10
+
+without asking client again.
+
+
+=================================================================
+19. CHAT ROOM FLOW
+-----------------------------------------------------------------
+
+Client:
+
+SEND /app/chat.send
+
+       │
+       ▼
+
+@MessageMapping("/chat.send")
+
+       │
+       ▼
+
+Save To DB
+
+       │
+       ▼
+
+convertAndSend("/topic/room.10")
+
+       │
+       ▼
+
+All Room Members Receive Message
+
+
+=================================================================
+20. PRIVATE CHAT FLOW
+-----------------------------------------------------------------
+
+John Sends Message To Alex
+
+/app/chat.private
+
+      │
+      ▼
+
+@MessageMapping("/chat.private")
+
+      │
+      ▼
+
+Save To DB
+
+      │
+      ▼
+
+convertAndSendToUser(
+   "alex",
+   "/queue/private",
+   message
+)
+
+      │
+      ▼
+
+Alex Receives
+
+      │
+      ▼
+
+convertAndSendToUser(
+   "john",
+   "/queue/private",
+   message
+)
+
+      │
+      ▼
+
+John Also Receives
+
+
+=================================================================
+21. WHY SEND BACK TO SENDER?
+-----------------------------------------------------------------
+
+Without:
+
+convertAndSendToUser(
+   "john",
+   "/queue/private",
+   message
+)
+
+Sender won't instantly see
+their own message.
+
+So send to:
+
+Recipient + Sender
+
+
+=================================================================
+22. DATABASE VS WEBSOCKET
+-----------------------------------------------------------------
+
+Database:
+Stores History
+
+WebSocket:
+Real-Time Delivery
+
+Rule:
+
+Past Messages
+      ↓
+Database
+
+New Messages
+      ↓
+WebSocket
+
+
+=================================================================
+23. WHEN IS CONNECTION CREATED?
+-----------------------------------------------------------------
+
+Approach 1:
+
+Open Chat
+   ↓
+Connect
+
+Leave Chat
+   ↓
+Disconnect
+
+-------------------------------------------------
+
+Approach 2 (Recommended)
+
+Login
+   ↓
+Connect Once
+   ↓
+Stay Connected
+   ↓
+Home
+Profile
+Settings
+Chat
+Search
+
+Same Session Continues
+
+Disconnect Only On:
+
+- Logout
+- Browser Close
+- App Close
+- Network Failure
+
+
+=================================================================
+24. INTERVIEW ONE-LINERS
+-----------------------------------------------------------------
+
+Principal:
+Current authenticated user.
+
+SimpMessagingTemplate:
+Used to send WebSocket messages.
+
+@MessageMapping:
+Handles incoming WebSocket messages.
+
+Topic:
+Broadcast destination (One → Many).
+
+Queue:
+Private destination (One → One).
+
+Session:
+Represents a single WebSocket connection.
+
+Handshake:
+HTTP upgrade process that establishes a WebSocket connection.
+
+Broadcast:
+Send one message to all subscribers.
+
+convertAndSend():
+Broadcast message.
+
+convertAndSendToUser():
+Send message to specific user.
+
+Database:
+Stores chat history.
+
+WebSocket:
+Delivers messages in real-time.
+
+
+Real Handshake Example:
+
+Browser → Server
+GET /ws HTTP/1.1
+Host: localhost:8080
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
+Sec-WebSocket-Version: 13
+
+Server → Browser
+HTTP/1.1 101 Switching Protocols
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+
+*what is the meaning of above and how handshake happen its given below explanation
+
+
+Browser:
+Can we switch from HTTP to WebSocket?
+
+(Upgrade: websocket)
+
+--------------------------------
+
+Browser:
+This connection should be upgraded.
+
+(Connection: Upgrade)
+
+--------------------------------
+
+Browser:
+Here is a random challenge:
+abc123xyz
+
+(Sec-WebSocket-Key)
+
+--------------------------------
+
+Browser:
+I speak protocol version 13.
+
+(Sec-WebSocket-Version)
+
+--------------------------------
+
+Server:
+Challenge accepted.
+Here is the correct answer.
+
+(Sec-WebSocket-Accept)
+
+--------------------------------
+
+Browser:
+Answer is correct.
+
+Connection established ✅
+Session created ✅

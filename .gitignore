@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Frontend dependencies
+frontend/node_modules/
+
+# Build folders
+dist/
+build/
+
+# Environment files
+.env
+
+# IDE files
+.idea/
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
