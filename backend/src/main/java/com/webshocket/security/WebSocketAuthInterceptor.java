@@ -14,29 +14,24 @@ import org.springframework.stereotype.Component;
 
 import java.util.Collections;
 
-/**
- * ================================================================
- * WebSocket JWT Authentication Interceptor
- * ================================================================
- *
- * This intercepts STOMP frames on the inbound channel.
- * On STOMP CONNECT, it reads the JWT from the Authorization header
- * and sets the authenticated Principal on the accessor.
- *
- * CONCEPT: Securing WebSocket connections
- * - HTTP requests → authenticated via JwtAuthFilter
- * - WebSocket/STOMP → authenticated via this ChannelInterceptor
- *
- * STOMP CONNECT frame example:
- *   CONNECT
- *   Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
- *   accept-version: 1.2
- *   heart-beat: 4000,4000
- *
- * Once authenticated, the Principal is available in all @MessageMapping
- * methods via the Principal parameter.
- * ================================================================
- */
+/*The main purpose of this file is:
+
+To authenticate a WebSocket connection using JWT and attach the authenticated user to the WebSocket session.
+
+Without this file, anyone could connect to your WebSocket server, and Spring would not know who the user is.
+
+Your WebSocketAuthInterceptor is that security guard.
+
+It:
+
+Checks JWT.
+Verifies user identity.
+Registers the user with the WebSocket session.
+Allows or denies the connection.
+
+That's its primary job. The most important line in the entire file is:
+*/
+
 @Component
 @RequiredArgsConstructor
 @Slf4j

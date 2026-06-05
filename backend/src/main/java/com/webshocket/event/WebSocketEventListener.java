@@ -11,29 +11,53 @@ import org.springframework.web.socket.messaging.SessionConnectedEvent;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
 /**
- * ================================================================
- * WebSocket Event Listener — Connection Lifecycle
- * ================================================================
- *
- * Listens to Spring's WebSocket application events:
- *
- * SessionConnectedEvent:
- *   - Fired when a client completes the STOMP CONNECT handshake
- *   - Principal is available here
- *   - Mark user as online
- *
- * SessionDisconnectEvent:
- *   - Fired when a WebSocket session is closed (tab close, network drop, etc.)
- *   - Important: This fires even if the client doesn't send DISCONNECT
- *   - Mark user as offline, broadcast updated user list
- *
- * CONCEPT: Session Management
- * Track which users are currently connected via WebSocket.
- * This is how you implement "online presence" features.
- *
- * NOTE: In a production multi-server setup, you'd use Redis pub/sub
- * or a distributed session store instead of in-memory tracking.
- * ================================================================
+ This class is responsible for tracking user online/offline status in your WebSocket chat application.
+
+ Think of it as:
+
+ User Connects
+ ↓
+ Mark Online
+ ↓
+ Notify Everyone
+
+ User Disconnects
+ ↓
+ Mark Offline
+ ↓
+ Notify Everyone
+ Why do we need this class?
+
+ Without it, your application cannot know:
+
+ Who is online?
+ Who just connected?
+ Who just disconnected?
+ How many users are online?
+
+ Flow for CONNECT
+
+ User opens chat:
+
+ Client
+ │
+ ▼
+ CONNECT Frame
+ │
+ ▼
+ WebSocketAuthInterceptor
+ │
+ ▼
+ JWT Valid
+ │
+ ▼
+ Connection Established
+ │
+ ▼
+ SessionConnectedEvent Fired
+ │
+ ▼
+ handleWebSocketConnectListener()
  */
 @Component
 @RequiredArgsConstructor
@@ -53,12 +77,13 @@ public class WebSocketEventListener {
 
         if (accessor.getUser() != null) {
             String username = accessor.getUser().getName();
-            userService.markOnline(username);
+            userService.markOnline(username, accessor.getSessionId());
 
             log.info("🟢 User connected: {} (Session: {})", username, accessor.getSessionId());
 
-            // Broadcast updated online users list to all connected clients
+            // Broadcast updated online users list and count to all connected clients
             messagingTemplate.convertAndSend("/topic/online-users", userService.getOnlineUsers());
+            messagingTemplate.convertAndSend("/topic/online-count", userService.getOnlineCount());
         }
     }
 
@@ -76,18 +101,13 @@ public class WebSocketEventListener {
 
         if (accessor.getUser() != null) {
             String username = accessor.getUser().getName();
-            userService.markOffline(username);
+            userService.markOffline(username, accessor.getSessionId());
 
             log.info("🔴 User disconnected: {} (Session: {})", username, accessor.getSessionId());
 
-            // Broadcast updated online users list
+            // Broadcast updated online users list and count
             messagingTemplate.convertAndSend("/topic/online-users", userService.getOnlineUsers());
-
-            // Broadcast disconnect count update for dashboard
-            messagingTemplate.convertAndSend(
-                    "/topic/online-count",
-                    userService.getOnlineCount()
-            );
+            messagingTemplate.convertAndSend("/topic/online-count", userService.getOnlineCount());
         }
     }
 }

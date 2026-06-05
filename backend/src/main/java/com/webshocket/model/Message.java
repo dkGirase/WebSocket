@@ -47,6 +47,10 @@ public class Message {
     @Column(name = "recipient_username")
     private String recipientUsername;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private boolean seen = false;
+
     @Column(name = "sent_at", updatable = false)
     private LocalDateTime sentAt;
 

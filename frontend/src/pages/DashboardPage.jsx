@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '../context/AuthContext'
-import useWebSocket from '../hooks/useWebSocket'
+import { useWebSocketContext } from '../context/WebSocketContext'
 import api from '../api/axios'
 
 /**
@@ -22,7 +22,7 @@ export default function DashboardPage() {
   })
   const [onlineUsers, setOnlineUsers] = useState([])
   const [activityLog, setActivityLog] = useState([])
-  const { connected, connectionStatus, subscribe, unsubscribe } = useWebSocket(token)
+  const { connected, connectionStatus, subscribe, unsubscribe } = useWebSocketContext()
   const logRef = useRef(null)
 
   const addActivity = (type, text) => {

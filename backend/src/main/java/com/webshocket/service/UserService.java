@@ -8,6 +8,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -17,7 +18,7 @@ public class UserService implements UserDetailsService {
 
     private final UserRepository userRepository;
 
-    private final Set<String> onlineUsers = ConcurrentHashMap.newKeySet();
+    private final Map<String, Set<String>> userSessions = new ConcurrentHashMap<>();
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
@@ -37,23 +38,26 @@ public class UserService implements UserDetailsService {
     }
 
 
-    public void markOnline(String username) {
-        onlineUsers.add(username);
+    public void markOnline(String username, String sessionId) {
+        userSessions.computeIfAbsent(username, key -> ConcurrentHashMap.newKeySet()).add(sessionId);
     }
 
-    public void markOffline(String username) {
-        onlineUsers.remove(username);
+    public void markOffline(String username, String sessionId) {
+        userSessions.computeIfPresent(username, (key, sessions) -> {
+            sessions.remove(sessionId);
+            return sessions.isEmpty() ? null : sessions;
+        });
     }
 
     public Set<String> getOnlineUsers() {
-        return Set.copyOf(onlineUsers);
+        return Set.copyOf(userSessions.keySet());
     }
 
     public boolean isOnline(String username) {
-        return onlineUsers.contains(username);
+        return userSessions.containsKey(username);
     }
 
     public int getOnlineCount() {
-        return onlineUsers.size();
+        return userSessions.size();
     }
 }

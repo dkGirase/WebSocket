@@ -5,7 +5,7 @@ import axios from 'axios'
  * Automatically attaches the JWT token to every request.
  */
 const api = axios.create({
-  baseURL: 'http://localhost:8080',
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080',
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',

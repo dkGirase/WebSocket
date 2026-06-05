@@ -15,7 +15,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -57,10 +59,29 @@ public class ChatService {
                 .sender(sender)
                 .messageType(MessageType.PRIVATE)
                 .recipientUsername(request.getRecipient())
+                .seen(false)
                 .build();
 
         Message saved = messageRepository.save(message);
         return toDTO(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public long countUnreadPrivateMessages(String recipient, String sender) {
+        return messageRepository.countUnreadPrivateMessages(recipient, sender);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Long> getUnreadCounts(String recipient) {
+        Map<String, Long> counts = new HashMap<>();
+        messageRepository.countUnreadBySender(recipient)
+                .forEach(row -> counts.put((String) row[0], (Long) row[1]));
+        return counts;
+    }
+
+    @Transactional
+    public void markPrivateMessagesAsRead(String recipient, String sender) {
+        messageRepository.markPrivateMessagesAsRead(recipient, sender);
     }
 
     @Transactional

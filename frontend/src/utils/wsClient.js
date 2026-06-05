@@ -1,38 +1,10 @@
 import { Client } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 
-/**
- * ================================================================
- * WebSocket Client Factory — STOMP over SockJS
- * ================================================================
- *
- * CONCEPT: STOMP (Simple Text Oriented Messaging Protocol)
- * STOMP is a simple text-based messaging protocol that provides
- * an interoperable wire format for messaging. It's like HTTP for
- * messaging — defines commands (CONNECT, SUBSCRIBE, SEND, etc.)
- *
- * CONCEPT: SockJS
- * SockJS is a JavaScript library that provides a WebSocket-like
- * API but falls back to other transports (HTTP streaming, long
- * polling) when WebSocket is not available. This ensures cross-
- * browser and cross-firewall compatibility.
- *
- * Connection Flow:
- * 1. SockJS creates WebSocket connection to /ws
- * 2. STOMP CONNECT frame is sent with JWT in headers
- * 3. Server validates JWT via WebSocketAuthInterceptor
- * 4. STOMP CONNECTED frame received — connection ready
- * 5. Client can now SUBSCRIBE and SEND messages
- *
- * ================================================================
- *
- * @param {string} token - JWT token for authentication
- * @returns {Client} Configured STOMP client (NOT activated yet)
- */
 export const createStompClient = (token) => {
   const client = new Client({
     // SockJS factory function — creates the underlying transport
-    webSocketFactory: () => new SockJS('http://localhost:8080/ws'),
+    webSocketFactory: () => new SockJS(import.meta.env.VITE_WS_URL || 'http://localhost:8080/ws'),
 
     // STOMP CONNECT headers — this is how we send JWT to the server
     // The WebSocketAuthInterceptor on the backend reads this header

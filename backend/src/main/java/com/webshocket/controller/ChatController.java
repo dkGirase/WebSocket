@@ -98,5 +98,9 @@ public class ChatController {
                 "/topic/online-users",
                 userService.getOnlineUsers()
         );
+        messagingTemplate.convertAndSend(
+                "/topic/online-count",
+                userService.getOnlineCount()
+        );
     }
 }

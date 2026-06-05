@@ -9,6 +9,31 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+/*
+What this class does
+
+When application starts:
+
+Spring Boot Start
+       │
+       ▼
+DataInitializer.run()
+       │
+       ▼
+Check DB
+       │
+       ▼
+Create default rooms
+
+Result:
+
+general
+tech
+random
+
+are automatically inserted.
+*/
+
 
 @Component
 @RequiredArgsConstructor
