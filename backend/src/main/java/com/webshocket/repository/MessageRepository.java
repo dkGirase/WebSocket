@@ -5,6 +5,7 @@ import com.webshocket.model.MessageType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -43,4 +44,32 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
      */
     @Query("SELECT COUNT(m) FROM Message m WHERE m.room.id = :roomId AND m.messageType = 'CHAT'")
     long countByRoomId(@Param("roomId") Long roomId);
+
+    @Query("""
+        SELECT COUNT(m) FROM Message m
+        WHERE m.messageType = 'PRIVATE'
+          AND m.recipientUsername = :recipient
+          AND m.sender.username = :sender
+          AND m.seen = false
+    """)
+    long countUnreadPrivateMessages(
+            @Param("recipient") String recipient,
+            @Param("sender") String sender
+    );
+
+    @Query("""
+        SELECT m.sender.username, COUNT(m) FROM Message m
+        WHERE m.messageType = 'PRIVATE'
+          AND m.recipientUsername = :recipient
+          AND m.seen = false
+        GROUP BY m.sender.username
+    """)
+    List<Object[]> countUnreadBySender(@Param("recipient") String recipient);
+
+    @Modifying
+    @Query("UPDATE Message m SET m.seen = true WHERE m.messageType = 'PRIVATE' AND m.recipientUsername = :recipient AND m.sender.username = :sender AND m.seen = false")
+    int markPrivateMessagesAsRead(
+            @Param("recipient") String recipient,
+            @Param("sender") String sender
+    );
 }

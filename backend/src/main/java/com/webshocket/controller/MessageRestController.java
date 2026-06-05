@@ -38,6 +38,8 @@ public class MessageRestController {
             @PathVariable String otherUser,
             java.security.Principal principal
     ) {
-        return ResponseEntity.ok(chatService.getPrivateMessages(principal.getName(), otherUser));
+        List<MessageDTO> messages = chatService.getPrivateMessages(principal.getName(), otherUser);
+        chatService.markPrivateMessagesAsRead(principal.getName(), otherUser);
+        return ResponseEntity.ok(messages);
     }
 }

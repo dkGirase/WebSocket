@@ -14,4 +14,5 @@ public class UserDTO {
     private String username;
     private String displayName;
     private boolean online;
+    private int unreadCount;
 }

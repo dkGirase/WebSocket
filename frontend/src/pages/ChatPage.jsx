@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useAuth } from '../context/AuthContext'
-import useWebSocket from '../hooks/useWebSocket'
+import { useWebSocketContext } from '../context/WebSocketContext'
 import api from '../api/axios'
 import RoomList from '../components/RoomList'
 import MessageList from '../components/MessageList'
@@ -8,22 +8,6 @@ import MessageInput from '../components/MessageInput'
 import UserList from '../components/UserList'
 import TypingIndicator from '../components/TypingIndicator'
 
-/**
- * ChatPage — Main chat interface.
- *
- * Architecture:
- * - REST API: Load rooms list and message history on room join
- * - WebSocket: Receive real-time messages, typing indicators, user presence
- *
- * This demonstrates the REST + WebSocket Hybrid Pattern:
- * ┌─────────────────────────────────────────────────────┐
- * │   REST API (HTTP)           WebSocket (STOMP)        │
- * │ ──────────────────         ──────────────────────── │
- * │ Load room list              Live messages            │
- * │ Load message history        Typing indicators        │
- * │ Register / Login            Online user updates      │
- * └─────────────────────────────────────────────────────┘
- */
 export default function ChatPage() {
   const { user, getToken } = useAuth()
   const token = getToken()
@@ -39,13 +23,18 @@ export default function ChatPage() {
   const [loadingHistory, setLoadingHistory] = useState(false)
 
   // Initialize WebSocket connection
-  const { connected, connectionStatus, subscribe, unsubscribe, sendMessage } = useWebSocket(token)
+  const { connected, connectionStatus, subscribe, unsubscribe, sendMessage } = useWebSocketContext()
 
   // ─── Load rooms via REST on mount ────────────────────────────────────
   useEffect(() => {
     api.get('/api/rooms').then(res => setRooms(res.data)).catch(console.error)
     api.get('/api/users').then(res => setAllUsers(res.data)).catch(console.error)
   }, [])
+
+  const privateModeRef = useRef(privateMode)
+  useEffect(() => {
+    privateModeRef.current = privateMode
+  }, [privateMode])
 
   // ─── Subscribe to global topics once WebSocket is connected ──────────
   useEffect(() => {
@@ -58,8 +47,21 @@ export default function ChatPage() {
 
     // Subscribe to private messages for current user
     subscribe('/user/queue/private', (msg) => {
-      if (privateMode && (msg.senderUsername === privateMode.username || msg.recipientUsername === privateMode.username)) {
-        setMessages(prev => [...prev, msg])
+      const currentPrivate = privateModeRef.current
+      const shouldAppend = currentPrivate && (msg.senderUsername === currentPrivate.username || msg.recipientUsername === currentPrivate.username)
+
+      if (shouldAppend) {
+        setMessages(prev => prev.some(m => m.id === msg.id) ? prev : [...prev, msg])
+        setAllUsers(prev => prev.map(u => u.username === currentPrivate.username ? { ...u, unreadCount: 0 } : u))
+        return
+      }
+
+      // If a new message arrives from another user, increment unread count
+      if (msg.senderUsername !== user.username) {
+        setAllUsers(prev => prev.map(u => u.username === msg.senderUsername
+          ? { ...u, unreadCount: (u.unreadCount || 0) + 1 }
+          : u
+        ))
       }
     })
 
@@ -67,7 +69,7 @@ export default function ChatPage() {
       unsubscribe('/topic/online-users')
       unsubscribe('/user/queue/private')
     }
-  }, [connected, subscribe, unsubscribe])
+  }, [connected, subscribe, unsubscribe, user.username])
 
   // ─── Join room: unsubscribe old, subscribe new, load history ─────────
   const joinRoom = useCallback(async (room) => {
@@ -199,6 +201,7 @@ export default function ChatPage() {
     try {
       const res = await api.get(`/api/messages/private/${username}`)
       setMessages(res.data)
+      setAllUsers(prev => prev.map(u => u.username === username ? { ...u, unreadCount: 0 } : u))
     } catch (e) {
       console.error('Failed to load private messages:', e)
     }
@@ -245,6 +248,11 @@ export default function ChatPage() {
                   {(u.displayName || u.username)[0].toUpperCase()}
                 </div>
                 <span style={{ fontSize: 13 }}>{u.displayName || u.username}</span>
+                {u.unreadCount > 0 && (
+                  <span className="unread-badge" style={{ marginLeft: 8, minWidth: 20, height: 20, padding: '0 8px', borderRadius: 999, background: 'var(--accent-danger)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>
+                    {u.unreadCount}
+                  </span>
+                )}
                 {onlineUsers.includes(u.username) && (
                   <span className="online-dot" style={{ marginLeft: 'auto', width: 6, height: 6 }} />
                 )}

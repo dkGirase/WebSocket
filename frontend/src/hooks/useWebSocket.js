@@ -1,31 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createStompClient } from '../utils/wsClient'
 
-/**
- * ================================================================
- * useWebSocket — Custom React hook for STOMP WebSocket
- * ================================================================
- *
- * This hook encapsulates the entire WebSocket lifecycle:
- * - Connection management (connect, disconnect)
- * - Subscription management (subscribe, unsubscribe)
- * - Message sending
- * - Auto-reconnection (built into @stomp/stompjs)
- * - Status tracking (connected, error)
- *
- * Usage:
- *   const { connected, sendMessage, subscribe, unsubscribe } = useWebSocket(token)
- *
- *   // Subscribe to a room topic
- *   useEffect(() => {
- *     const sub = subscribe('/topic/room.1', (msg) => setMessages(prev => [...prev, msg]))
- *     return () => unsubscribe('/topic/room.1')
- *   }, [connected])
- *
- *   // Send a message
- *   sendMessage('/app/chat.send', { roomId: 1, content: 'Hello!' })
- * ================================================================
- */
 const useWebSocket = (token) => {
   const [connected, setConnected] = useState(false)
   const [error, setError] = useState(null)
@@ -100,18 +75,7 @@ const useWebSocket = (token) => {
     }
   }, [token])
 
-  /**
-   * Subscribe to a STOMP destination.
-   *
-   * CONCEPT: Pub/Sub subscription
-   * Subscribing registers interest in a topic.
-   * The server will push messages to this callback whenever
-   * something is published to the destination.
-   *
-   * @param destination - e.g. '/topic/room.1' or '/user/queue/private'
-   * @param callback - function(parsedMessageBody) called for each message
-   * @returns subscription object (for unsubscribing)
-   */
+
   const subscribe = useCallback((destination, callback) => {
     if (!clientRef.current?.connected) {
       console.warn('Cannot subscribe — WebSocket not connected')
@@ -138,11 +102,7 @@ const useWebSocket = (token) => {
     return sub
   }, [])
 
-  /**
-   * Unsubscribe from a STOMP destination.
-   *
-   * @param destination - the destination to unsubscribe from
-   */
+  
   const unsubscribe = useCallback((destination) => {
     if (subscriptionsRef.current[destination]) {
       subscriptionsRef.current[destination].unsubscribe()
@@ -151,16 +111,6 @@ const useWebSocket = (token) => {
     }
   }, [])
 
-  /**
-   * Send a STOMP message to an application destination.
-   *
-   * CONCEPT: STOMP SEND frame
-   * Messages sent to /app/... are routed to @MessageMapping
-   * handler methods on the Spring Boot server.
-   *
-   * @param destination - e.g. '/app/chat.send'
-   * @param body - JavaScript object (will be JSON stringified)
-   */
   const sendMessage = useCallback((destination, body) => {
     if (!clientRef.current?.connected) {
       console.warn('Cannot send — WebSocket not connected')

@@ -32,6 +32,42 @@ import java.io.IOException;
 @RequiredArgsConstructor
 @Slf4j
 public class JwtAuthFilter extends OncePerRequestFilter {
+    /*Main Purpose
+
+Authenticate every REST API request using JWT and tell Spring Security who the current user is.
+
+Without this filter:
+
+GET /api/messages
+Authorization: Bearer eyJhb...
+
+Spring receives the request but does not know who the user is.
+
+This filter extracts the JWT, validates it, loads the user, and stores authentication information in Spring Security's context.
+
+Request Arrives
+      │
+      ▼
+Read Authorization Header
+      │
+      ▼
+Extract JWT
+      │
+      ▼
+Validate JWT
+      │
+      ▼
+Load User
+      │
+      ▼
+Create Authentication Object
+      │
+      ▼
+Store in SecurityContext
+      │
+      ▼
+Controller Executes
+*/
 
     private final JwtUtil jwtUtil;
     private final UserService userService;
